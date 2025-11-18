@@ -1,0 +1,24 @@
+{
+  "name": "fleetsight",
+  "version": "1.0.0",
+  "description": "Real-time vehicle telemetry visualization system",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend",
+    "simulator"
+  ],
+  "scripts": {
+    "install:all": "npm install && npm install --workspace=backend && npm install --workspace=frontend && npm install --workspace=simulator",
+    "dev:backend": "npm run dev --workspace=backend",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "dev:simulator": "npm run start --workspace=simulator",
+    "build": "npm run build --workspace=backend && npm run build --workspace=frontend",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "db:migrate": "npm run migrate --workspace=backend"
+  },
+  "keywords": ["iot", "telemetry", "mqtt", "fleet-management"],
+  "author": "FleetSight Team",
+  "license": "MIT"
+}

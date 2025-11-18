@@ -1,0 +1,38 @@
+{
+  "name": "fleetsight-backend",
+  "version": "1.0.0",
+  "description": "FleetSight backend services",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "concurrently \"npm:dev:ingestion\" \"npm:dev:api\" \"npm:dev:websocket\"",
+    "dev:ingestion": "tsx watch src/ingestion/index.ts",
+    "dev:api": "tsx watch src/api/index.ts",
+    "dev:websocket": "tsx watch src/websocket/index.ts",
+    "build": "tsc",
+    "start:ingestion": "node dist/ingestion/index.js",
+    "start:api": "node dist/api/index.js",
+    "start:websocket": "node dist/websocket/index.js",
+    "migrate": "node scripts/migrate.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "mqtt": "^5.3.0",
+    "pg": "^8.11.3",
+    "ws": "^8.16.0",
+    "redis": "^4.6.12",
+    "dotenv": "^16.3.1",
+    "winston": "^3.11.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/cors": "^2.8.17",
+    "@types/pg": "^8.10.9",
+    "@types/ws": "^8.5.10",
+    "@types/node": "^20.11.0",
+    "typescript": "^5.3.3",
+    "tsx": "^4.7.0",
+    "concurrently": "^8.2.2"
+  }
+}

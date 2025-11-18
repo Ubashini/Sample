@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FleetSight - Real-time Vehicle Tracking</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #000000;
+            color: #ffffff;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+            padding: 1rem 2rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            border-bottom: 2px solid #4a5568;
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            box-shadow: 0 2px 8px rgba(66, 153, 225, 0.3);
+        }
+
+        .logo-text h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .logo-text p {
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+
+        .current-datetime {
+            font-size: 0.875rem;
+            color: #e2e8f0;
+            padding: 0.5rem 1rem;
+            background: #1a202c;
+            border-radius: 6px;
+            border: 1px solid #4a5568;
+        }
+
+        .current-datetime .time {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .current-datetime .date {
+            margin-top: 0.25rem;
+            font-size: 0.75rem;
+        }
+
+        .stats {
+            display: flex;
+            gap: 2rem;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            border: 1px solid #4a5568;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-top: 0.25rem;
+        }
+
+        .stat-value.active { color: #10b981; }
+        .stat-value.idle { color: #f59e0b; }
+        .stat-value.offline { color: #ef4444; }
+
+        /* Main Content */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Left Sidebar - Analytics */
+        .left-sidebar {
+            width: 320px;
+            background: linear-gradient(180deg, #1a202c 0%, #0d1117 100%);
+            border-right: 2px solid #4a5568;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 4px 0 16px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Map Container */
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 380px;
+            background: linear-gradient(180deg, #1a202c 0%, #0d1117 100%);
+            border-left: 2px solid #4a5568;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            box-shadow: -4px 0 16px rgba(0, 0, 0, 0.5);
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid #4a5568;
+            background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+            backdrop-filter: blur(10px);
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            background: #1a202c;
+            border: 1px solid #4a5568;
+            border-radius: 8px;
+            color: #ffffff;
+            font-size: 0.875rem;
+            margin-top: 1rem;
+        }
+
+        .search-box::placeholder {
+            color: #718096;
+        }
+
+        .vehicle-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .vehicle-card {
+            padding: 1.5rem;
+            border-bottom: 1px solid #4a5568;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+            backdrop-filter: blur(10px);
+            margin: 0.5rem;
+            border-radius: 12px;
+            border: 1px solid #4a5568;
+        }
+
+        .vehicle-card:hover {
+            background: linear-gradient(135deg, #3182ce 0%, #2c5282 100%);
+            transform: translateX(-4px) scale(1.02);
+            box-shadow: 0 4px 16px rgba(49, 130, 206, 0.3);
+            border-color: #4299e1;
+        }
+
+        .vehicle-card.selected {
+            background: linear-gradient(135deg, #3182ce 0%, #2c5282 100%);
+            border-left: 4px solid #4299e1;
+            box-shadow: 0 4px 16px rgba(49, 130, 206, 0.4);
+        }
+
+        .vehicle-brand {
+            display: inline-block;
+            font-size: 0.7rem;
+            color: #ffffff;
+            background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            box-shadow: 0 2px 6px rgba(66, 153, 225, 0.3);
+        }
+
+        .vehicle-details {
+            background: rgba(45, 55, 72, 0.5);
+            padding: 0.75rem;
+            border-radius: 8px;
+            margin-top: 0.75rem;
+            font-size: 0.8rem;
+            border: 1px solid #4a5568;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.35rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            color: rgba(255, 255, 255, 0.7);
+            font-weight: 500;
+        }
+
+        .detail-value {
+            color: #ffffff;
+            font-weight: 600;
+            text-align: right;
+        }
+
+        .owner-section {
+            background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+            padding: 0.75rem;
+            border-radius: 8px;
+            margin-top: 0.75rem;
+            border: 1px solid #4a5568;
+        }
+
+        .owner-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .vehicle-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+        }
+
+        .vehicle-id {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.active {
+            background: #10b981;
+            box-shadow: 0 0 8px #10b981;
+        }
+
+        .status-dot.idle {
+            background: #f59e0b;
+            box-shadow: 0 0 8px #f59e0b;
+        }
+
+        .status-dot.offline {
+            background: #64748b;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .vehicle-type {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+        }
+
+        .vehicle-metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+        }
+
+        .metric {
+            background: rgba(26, 32, 44, 0.5);
+            padding: 0.75rem;
+            border-radius: 6px;
+            border: 1px solid #4a5568;
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            margin-bottom: 0.25rem;
+        }
+
+        .metric-value {
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .battery-container {
+            margin-top: 0.75rem;
+        }
+
+        .battery-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+        }
+
+        .battery-fill {
+            height: 100%;
+            transition: width 0.5s, background 0.5s;
+            border-radius: 4px;
+        }
+
+        .battery-fill.high { background: linear-gradient(90deg, #10b981 0%, #059669 100%); }
+        .battery-fill.medium { background: linear-gradient(90deg, #f59e0b 0%, #d97706 100%); }
+        .battery-fill.low { background: linear-gradient(90deg, #ef4444 0%, #dc2626 100%); }
+
+        .last-update {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-top: 0.75rem;
+            text-align: center;
+        }
+
+        /* Analytics Section */
+        .analytics-section {
+            padding: 1.5rem;
+            border-bottom: 1px solid #4a5568;
+            background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+            backdrop-filter: blur(10px);
+        }
+
+        .analytics-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: #e2e8f0;
+        }
+
+        /* Pie Chart */
+        .pie-chart-container {
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+
+        .pie-chart {
+            width: 200px;
+            height: 200px;
+            margin: 1rem auto;
+            position: relative;
+        }
+
+        .pie-legend {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.5rem;
+            background: rgba(26, 32, 44, 0.5);
+            border-radius: 4px;
+            font-size: 0.8rem;
+            border: 1px solid #4a5568;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            margin-right: 0.5rem;
+        }
+
+        .legend-label {
+            display: flex;
+            align-items: center;
+            flex: 1;
+        }
+
+        .legend-value {
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .pie-slice {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            clip: rect(0, 200px, 200px, 100px);
+        }
+
+        .pie-slice-inner {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            clip: rect(0, 100px, 200px, 0);
+        }
+
+        .pie-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 120px;
+            height: 120px;
+            background: #0f172a;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1;
+        }
+
+        .pie-center-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #e2e8f0;
+        }
+
+        .pie-center-label {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            margin-top: 0.25rem;
+        }
+
+        .chart-container {
+            margin-bottom: 1.5rem;
+        }
+
+        .chart-label {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            margin-bottom: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .chart-bars {
+            display: flex;
+            align-items: flex-end;
+            height: 100px;
+            gap: 8px;
+            padding: 0.5rem;
+            background: rgba(26, 32, 44, 0.5);
+            border-radius: 6px;
+            border: 1px solid #4a5568;
+        }
+
+        .chart-bar {
+            flex: 1;
+            background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+            border-radius: 4px 4px 0 0;
+            position: relative;
+            transition: all 0.3s;
+            min-height: 4px;
+        }
+
+        .chart-bar:hover {
+            opacity: 0.8;
+            transform: translateY(-2px);
+        }
+
+        .chart-bar.active {
+            background: linear-gradient(180deg, #48bb78 0%, #38a169 100%);
+            box-shadow: 0 2px 8px rgba(72, 187, 120, 0.3);
+        }
+
+        .chart-bar.idle {
+            background: linear-gradient(180deg, #ed8936 0%, #dd6b20 100%);
+            box-shadow: 0 2px 8px rgba(237, 137, 54, 0.3);
+        }
+
+        .chart-bar.low-battery {
+            background: linear-gradient(180deg, #fc8181 0%, #f56565 100%);
+            box-shadow: 0 2px 8px rgba(252, 129, 129, 0.3);
+        }
+
+        .chart-bar-label {
+            font-size: 0.65rem;
+            color: #94a3b8;
+            text-align: center;
+            margin-top: 0.25rem;
+        }
+
+        .chart-bar-value {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #e2e8f0;
+            background: rgba(15, 23, 42, 0.9);
+            padding: 2px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .chart-bar:hover .chart-bar-value {
+            opacity: 1;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        .mini-stat {
+            background: rgba(255, 255, 255, 0.03);
+            padding: 0.75rem;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .mini-stat-label {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            margin-bottom: 0.25rem;
+        }
+
+        .mini-stat-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .mini-stat-value.speed { color: #3b82f6; }
+        .mini-stat-value.distance { color: #10b981; }
+        .mini-stat-value.fuel { color: #f59e0b; }
+        .mini-stat-value.efficiency { color: #8b5cf6; }
+
+
+        /* Custom Leaflet Popup */
+        .leaflet-popup-content-wrapper {
+            background: #1e293b;
+            color: #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        .leaflet-popup-content {
+            margin: 1rem;
+            font-size: 0.875rem;
+        }
+
+        .leaflet-popup-tip {
+            background: #1e293b;
+        }
+
+        .popup-header {
+            font-weight: 600;
+            font-size: 1rem;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid #334155;
+        }
+
+        .popup-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 0.5rem 0;
+        }
+
+        .popup-label {
+            color: #94a3b8;
+        }
+
+        .popup-value {
+            font-weight: 600;
+        }
+
+        /* Loading Indicator */
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 2000;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(59, 130, 246, 0.3);
+            border-top-color: #3b82f6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* Custom Marker Icons */
+        .vehicle-marker {
+            background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
+            width: 32px;
+            height: 32px;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            border: 3px solid #fff;
+            box-shadow: 0 3px 12px rgba(66, 153, 225, 0.4);
+        }
+
+        .vehicle-marker.active {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            box-shadow: 0 3px 12px rgba(72, 187, 120, 0.4);
+        }
+
+        .vehicle-marker.idle {
+            background: linear-gradient(135deg, #ed8936 0%, #dd6b20 100%);
+            box-shadow: 0 3px 12px rgba(237, 137, 54, 0.4);
+        }
+
+        .vehicle-marker.offline {
+            background: #64748b;
+        }
+
+        .vehicle-marker-inner {
+            transform: rotate(45deg);
+            text-align: center;
+            line-height: 26px;
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <div class="logo-icon">🚗</div>
+                    <div class="logo-text">
+                        <h1>FleetSight</h1>
+                        <p>Real-time Vehicle Tracking System</p>
+                    </div>
+                </div>
+                <div class="current-datetime">
+                    <div class="time" id="current-time">--:--:--</div>
+                    <div class="date" id="current-date">--- --, ----</div>
+                </div>
+                <div class="stats">
+                    <div class="stat-card">
+                        <div class="stat-label">Total Vehicles</div>
+                        <div class="stat-value" id="total-vehicles">5</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Active</div>
+                        <div class="stat-value active" id="active-vehicles">3</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Idle</div>
+                        <div class="stat-value idle" id="idle-vehicles">2</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Avg Battery</div>
+                        <div class="stat-value" id="avg-battery">78%</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Sidebar - Analytics -->
+            <aside class="left-sidebar">
+                <div class="analytics-section">
+                    <div class="analytics-title">📊 Fleet Status</div>
+                    
+                    <!-- Pie Chart -->
+                    <div class="pie-chart-container">
+                        <div class="chart-label">
+                            <span>Vehicle Status Distribution</span>
+                        </div>
+                        <canvas id="pieChart" class="pie-chart"></canvas>
+                        <div class="pie-legend" id="pie-legend">
+                            <!-- Legend will be inserted here -->
+                        </div>
+                    </div>
+
+                    <!-- Battery Levels Chart -->
+                    <div class="chart-container">
+                        <div class="chart-label">
+                            <span>Battery Levels</span>
+                            <span id="avg-battery-chart">0%</span>
+                        </div>
+                        <div class="chart-bars" id="battery-chart">
+                            <!-- Battery bars will be inserted here -->
+                        </div>
+                    </div>
+
+                    <!-- Speed Chart -->
+                    <div class="chart-container">
+                        <div class="chart-label">
+                            <span>Current Speed</span>
+                            <span id="avg-speed-chart">0 km/h</span>
+                        </div>
+                        <div class="chart-bars" id="speed-chart">
+                            <!-- Speed bars will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Map -->
+            <div class="map-container">
+                <div id="map"></div>
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>Loading FleetSight...</p>
+                </div>
+            </div>
+
+            <!-- Right Sidebar - Vehicle Details -->
+            <aside class="sidebar">
+                <div class="sidebar-header">
+                    <h2>Vehicle Details</h2>
+                    <input type="text" class="search-box" placeholder="Search vehicles..." id="search-input">
+                </div>
+
+                <div class="vehicle-list" id="vehicle-list">
+                    <!-- Vehicle cards will be inserted here -->
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // ============================================================================
+        // SOLID PRINCIPLES ARCHITECTURE
+        // ============================================================================
+        
+        // S - Single Responsibility Principle
+        // Each class has ONE reason to change
+        
+        /**
+         * VehicleModel - Represents a single vehicle entity
+         * Responsibility: Maintain vehicle data integrity
+         */
+        class VehicleModel {
+            constructor(data) {
+                this.id = data.id;
+                this.name = data.name;
+                this.brand = data.brand;
+                this.model = data.model;
+                this.year = data.year;
+                this.type = data.type;
+                this.color = data.color;
+                this.licensePlate = data.licensePlate;
+                this.owner = data.owner;
+                this.lat = data.lat;
+                this.lng = data.lng;
+                this.speed = data.speed;
+                this.battery = data.battery;
+                this.ignition = data.ignition;
+                this.heading = data.heading;
+                this.odometer = data.odometer;
+                this.lastUpdate = data.lastUpdate || new Date();
+            }
+            
+            getStatus() {
+                if (!this.ignition) return 'idle';
+                if (this.speed > 0) return 'active';
+                return 'idle';
+            }
+            
+            getBatteryClass() {
+                if (this.battery >= 60) return 'high';
+                if (this.battery >= 30) return 'medium';
+                return 'low';
+            }
+            
+            updatePosition(distance, heading) {
+                const rad = (heading * Math.PI) / 180;
+                this.lat += distance * Math.cos(rad);
+                this.lng += distance * Math.sin(rad);
+            }
+            
+            updateOdometer(distance) {
+                this.odometer += distance;
+            }
+            
+            updateBattery(change) {
+                this.battery = Math.max(10, Math.min(100, this.battery + change));
+            }
+            
+            updateSpeed(change) {
+                this.speed = Math.max(0, Math.min(120, this.speed + change));
+            }
+        }
+        
+        /**
+         * VehicleRepository - Manages collection of vehicles
+         * Responsibility: CRUD operations for vehicles
+         */
+        class VehicleRepository {
+            constructor() {
+                this.vehicles = [];
+            }
+            
+            addVehicle(vehicleData) {
+                const vehicle = new VehicleModel(vehicleData);
+                this.vehicles.push(vehicle);
+                return vehicle;
+            }
+            
+            getAllVehicles() {
+                return this.vehicles;
+            }
+            
+            getVehicleById(id) {
+                return this.vehicles.find(v => v.id === id);
+            }
+            
+            filterVehicles(predicate) {
+                return this.vehicles.filter(predicate);
+            }
+            
+            getActiveVehicles() {
+                return this.filterVehicles(v => v.ignition && v.speed > 0);
+            }
+            
+            getIdleVehicles() {
+                return this.filterVehicles(v => !v.ignition || v.speed === 0);
+            }
+        }
+        
+        /**
+         * VehicleStatusCalculator - Calculates fleet statistics
+         * Responsibility: Compute aggregated metrics
+         */
+        class VehicleStatusCalculator {
+            constructor(repository) {
+                this.repository = repository;
+            }
+            
+            getTotalCount() {
+                return this.repository.getAllVehicles().length;
+            }
+            
+            getActiveCount() {
+                return this.repository.getActiveVehicles().length;
+            }
+            
+            getIdleCount() {
+                return this.repository.getIdleVehicles().length;
+            }
+            
+            getAverageBattery() {
+                const vehicles = this.repository.getAllVehicles();
+                const total = vehicles.reduce((sum, v) => sum + v.battery, 0);
+                return Math.round(total / vehicles.length);
+            }
+            
+            getAverageSpeed() {
+                const vehicles = this.repository.getAllVehicles();
+                const total = vehicles.reduce((sum, v) => sum + v.speed, 0);
+                return Math.round(total / vehicles.length);
+            }
+            
+            getStatusCounts() {
+                return {
+                    active: this.getActiveCount(),
+                    idle: this.getIdleCount()
+                };
+            }
+        }
+        
+        /**
+         * MapService - Manages map and markers
+         * Responsibility: All map-related operations (O - Open/Closed)
+         */
+        class MapService {
+            constructor(mapElementId, center, zoom) {
+                this.map = L.map(mapElementId).setView(center, zoom);
+                this.markers = new Map();
+                this._initializeTiles();
+            }
+            
+            _initializeTiles() {
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors',
+                    maxZoom: 19
+                }).addTo(this.map);
+            }
+            
+            createMarkerIcon(vehicle) {
+                const status = vehicle.getStatus();
+                return L.divIcon({
+                    className: 'custom-marker',
+                    html: `<div class="vehicle-marker ${status}">
+                        <div class="vehicle-marker-inner">${vehicle.id.toString().slice(-2)}</div>
+                    </div>`,
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 32],
+                    popupAnchor: [0, -32]
+                });
+            }
+            
+            addMarker(vehicle, popupContent, onClickCallback) {
+                const icon = this.createMarkerIcon(vehicle);
+                const marker = L.marker([vehicle.lat, vehicle.lng], { icon })
+                    .bindPopup(popupContent)
+                    .addTo(this.map);
+                
+                marker.on('click', () => onClickCallback(vehicle.id));
+                this.markers.set(vehicle.id, marker);
+                return marker;
+            }
+            
+            updateMarker(vehicle, popupContent) {
+                const marker = this.markers.get(vehicle.id);
+                if (marker) {
+                    marker.setLatLng([vehicle.lat, vehicle.lng]);
+                    marker.setPopupContent(popupContent);
+                    marker.setIcon(this.createMarkerIcon(vehicle));
+                }
+            }
+            
+            flyTo(lat, lng, zoom = 14) {
+                this.map.flyTo([lat, lng], zoom, { duration: 1 });
+            }
+            
+            openPopup(vehicleId) {
+                const marker = this.markers.get(vehicleId);
+                if (marker) marker.openPopup();
+            }
+        }
+        
+        /**
+         * PopupRenderer - Renders vehicle popup content
+         * Responsibility: Generate HTML for map popups (S - Single Responsibility)
+         */
+        class PopupRenderer {
+            render(vehicle) {
+                const status = vehicle.getStatus();
+                const statusText = status.charAt(0).toUpperCase() + status.slice(1);
+                
+                return `
+                    <div class="popup-header">🚗 ${vehicle.name}</div>
+                    <div class="popup-row">
+                        <span class="popup-label">Brand:</span>
+                        <span class="popup-value">${vehicle.brand}</span>
+                    </div>
+                    <div class="popup-row">
+                        <span class="popup-label">Model:</span>
+                        <span class="popup-value">${vehicle.model}</span>
+                    </div>
+                    <div class="popup-row">
+                        <span class="popup-label">Year:</span>
+                        <span class="popup-value">${vehicle.year}</span>
+                    </div>
+                    <div class="popup-row">
+                        <span class="popup-label">Color:</span>
+                        <span class="popup-value">${vehicle.color}</span>
+                    </div>
+                    <div class="popup-row">
+                        <span class="popup-label">License Plate:</span>
+                        <span class="popup-value">${vehicle.licensePlate}</span>
+                    </div>
+                    <div class="popup-row">
+                        <span class="popup-label">Owner:</span>
+                        <span class="popup-value">${vehicle.owner.name}</span>
+                    </div>
+                    <div class="popup-row">
+                        <span class="popup-label">Company:</span>
+                        <span class="popup-value">${vehicle.owner.company}</span>
+                    </div>
+                    <div class="popup-row">
+                        <span class="popup-label">Speed:</span>
+                        <span class="popup-value">${vehicle.speed.toFixed(0)} km/h</span>
+                    </div>
+                    <div class="popup-row">
+                        <span class="popup-label">Battery:</span>
+                        <span class="popup-value">${vehicle.battery.toFixed(0)}%</span>
+                    </div>
+                `;
+            }
+        }
+        
+        /**
+         * VehicleCardRenderer - Renders vehicle list cards
+         * Responsibility: Generate HTML for vehicle cards
+         */
+        class VehicleCardRenderer {
+            render(vehicle, isSelected) {
+                const status = vehicle.getStatus();
+                const batteryClass = vehicle.getBatteryClass();
+                
+                return `
+                    <div class="vehicle-brand">${vehicle.brand} ${vehicle.year}</div>
+                    <div class="vehicle-header">
+                        <div class="vehicle-id">
+                            <span class="status-dot ${status}"></span>
+                            ${vehicle.name}
+                        </div>
+                        <div class="vehicle-type">${vehicle.type}</div>
+                    </div>
+                    
+                    <div class="vehicle-details">
+                        <div class="detail-row">
+                            <span class="detail-label">Model</span>
+                            <span class="detail-value">${vehicle.model}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Color</span>
+                            <span class="detail-value">${vehicle.color}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">License Plate</span>
+                            <span class="detail-value">${vehicle.licensePlate}</span>
+                        </div>
+                    </div>
+
+                    <div class="owner-section">
+                        <div class="owner-title">👤 Owner Information</div>
+                        <div class="detail-row">
+                            <span class="detail-label">Name</span>
+                            <span class="detail-value">${vehicle.owner.name}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Company</span>
+                            <span class="detail-value">${vehicle.owner.company}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Phone</span>
+                            <span class="detail-value">${vehicle.owner.phone}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Email</span>
+                            <span class="detail-value" style="font-size: 0.7rem;">${vehicle.owner.email}</span>
+                        </div>
+                    </div>
+
+                    <div class="vehicle-metrics">
+                        <div class="metric">
+                            <div class="metric-label">Speed</div>
+                            <div class="metric-value">${vehicle.speed.toFixed(0)} km/h</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Heading</div>
+                            <div class="metric-value">${vehicle.heading}°</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Status</div>
+                            <div class="metric-value">${status.charAt(0).toUpperCase() + status.slice(1)}</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Odometer</div>
+                            <div class="metric-value">${(vehicle.odometer / 1000).toFixed(1)}k km</div>
+                        </div>
+                    </div>
+                    <div class="battery-container">
+                        <div class="metric-label">Battery Level: ${vehicle.battery.toFixed(0)}%</div>
+                        <div class="battery-bar">
+                            <div class="battery-fill ${batteryClass}" style="width: ${vehicle.battery}%"></div>
+                        </div>
+                    </div>
+                    <div class="last-update">Updated ${this._formatTimeAgo(vehicle.lastUpdate)}</div>
+                `;
+            }
+            
+            _formatTimeAgo(date) {
+                const seconds = Math.floor((new Date() - date) / 1000);
+                if (seconds < 10) return 'just now';
+                if (seconds < 60) return `${seconds}s ago`;
+                const minutes = Math.floor(seconds / 60);
+                if (minutes < 60) return `${minutes}m ago`;
+                return `${Math.floor(minutes / 60)}h ago`;
+            }
+        }
+        
+        /**
+         * ChartRenderer - Renders charts and analytics
+         * Responsibility: Visualization of data
+         */
+        class ChartRenderer {
+            renderBatteryChart(vehicles, containerId) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                
+                let totalBattery = 0;
+                vehicles.forEach(vehicle => {
+                    totalBattery += vehicle.battery;
+                    const bar = document.createElement('div');
+                    const batteryClass = vehicle.battery >= 60 ? 'active' : vehicle.battery >= 30 ? 'idle' : 'low-battery';
+                    bar.className = `chart-bar ${batteryClass}`;
+                    bar.style.height = `${vehicle.battery}%`;
+                    bar.innerHTML = `
+                        <div class="chart-bar-value">${vehicle.battery.toFixed(0)}%</div>
+                        <div class="chart-bar-label">${vehicle.id.toString().slice(-2)}</div>
+                    `;
+                    container.appendChild(bar);
+                });
+                
+                return Math.round(totalBattery / vehicles.length);
+            }
+            
+            renderSpeedChart(vehicles, containerId) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                
+                let totalSpeed = 0;
+                const maxSpeed = Math.max(...vehicles.map(v => v.speed), 1);
+                
+                vehicles.forEach(vehicle => {
+                    totalSpeed += vehicle.speed;
+                    const bar = document.createElement('div');
+                    const statusClass = vehicle.speed > 50 ? 'active' : vehicle.speed > 0 ? 'idle' : '';
+                    bar.className = `chart-bar ${statusClass}`;
+                    bar.style.height = `${(vehicle.speed / maxSpeed) * 100}%`;
+                    bar.innerHTML = `
+                        <div class="chart-bar-value">${vehicle.speed.toFixed(0)} km/h</div>
+                        <div class="chart-bar-label">${vehicle.id.toString().slice(-2)}</div>
+                    `;
+                    container.appendChild(bar);
+                });
+                
+                return Math.round(totalSpeed / vehicles.length);
+            }
+            
+            renderPieChart(statusCounts, total, canvasId, legendId) {
+                const canvas = document.getElementById(canvasId);
+                const ctx = canvas.getContext('2d');
+                const centerX = 100;
+                const centerY = 100;
+                const radius = 80;
+                
+                canvas.width = 200;
+                canvas.height = 200;
+                
+                const colors = { active: '#48bb78', idle: '#ed8936' };
+                let startAngle = -0.5 * Math.PI;
+                
+                Object.keys(statusCounts).forEach(status => {
+                    const sliceAngle = (statusCounts[status] / total) * 2 * Math.PI;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY);
+                    ctx.arc(centerX, centerY, radius, startAngle, startAngle + sliceAngle);
+                    ctx.closePath();
+                    ctx.fillStyle = colors[status];
+                    ctx.fill();
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    
+                    startAngle += sliceAngle;
+                });
+                
+                // Center circle
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 50, 0, 2 * Math.PI);
+                ctx.fillStyle = '#0d1117';
+                ctx.fill();
+                
+                // Center text
+                ctx.fillStyle = '#e2e8f0';
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(total, centerX, centerY - 10);
+                ctx.font = '12px Arial';
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillText('Vehicles', centerX, centerY + 10);
+                
+                // Legend
+                document.getElementById(legendId).innerHTML = `
+                    <div class="legend-item">
+                        <div class="legend-label">
+                            <div class="legend-color" style="background: ${colors.active}"></div>
+                            Active
+                        </div>
+                        <div class="legend-value">${statusCounts.active}</div>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-label">
+                            <div class="legend-color" style="background: ${colors.idle}"></div>
+                            Idle / Stopped
+                        </div>
+                        <div class="legend-value">${statusCounts.idle}</div>
+                    </div>
+                `;
+            }
+        }
+        
+        /**
+         * VehicleSimulator - Simulates vehicle movement
+         * Responsibility: Update vehicle states realistically
+         */
+        class VehicleSimulator {
+            simulateMovement(vehicle) {
+                if (vehicle.ignition && vehicle.speed > 0) {
+                    const distance = vehicle.speed / 100000;
+                    vehicle.updatePosition(distance, vehicle.heading);
+                    vehicle.updateOdometer(vehicle.speed * 0.0005);
+                    vehicle.updateSpeed((Math.random() - 0.5) * 10);
+                    vehicle.updateBattery(-0.01);
+                }
+                
+                if (Math.random() < 0.1) {
+                    vehicle.updateBattery((Math.random() - 0.3) * 2);
+                }
+                
+                if (Math.random() < 0.05) {
+                    vehicle.ignition = !vehicle.ignition;
+                    vehicle.speed = vehicle.ignition ? Math.random() * 60 + 20 : 0;
+                }
+                
+                vehicle.lastUpdate = new Date();
+            }
+        }
+        
+        /**
+         * UIController - Coordinates UI updates
+         * Responsibility: Manage UI state and updates (D - Dependency Inversion)
+         */
+        class UIController {
+            constructor(repository, calculator, mapService, chartRenderer, popupRenderer, cardRenderer, simulator) {
+                this.repository = repository;
+                this.calculator = calculator;
+                this.mapService = mapService;
+                this.chartRenderer = chartRenderer;
+                this.popupRenderer = popupRenderer;
+                this.cardRenderer = cardRenderer;
+                this.simulator = simulator;
+                this.selectedVehicleId = null;
+            }
+            
+            initialize() {
+                this.renderAllVehicles();
+                this.updateAllCharts();
+                this.updateStatistics();
+                this.updateDateTime();
+                document.getElementById('loading').style.display = 'none';
+            }
+            
+            renderAllVehicles() {
+                const vehicles = this.repository.getAllVehicles();
+                vehicles.forEach(vehicle => {
+                    const popup = this.popupRenderer.render(vehicle);
+                    this.mapService.addMarker(vehicle, popup, (id) => this.selectVehicle(id));
+                });
+                this.renderVehicleList();
+            }
+            
+            renderVehicleList() {
+                const container = document.getElementById('vehicle-list');
+                container.innerHTML = '';
+                
+                const vehicles = this.repository.getAllVehicles();
+                vehicles.forEach(vehicle => {
+                    const isSelected = vehicle.id === this.selectedVehicleId;
+                    const card = document.createElement('div');
+                    card.className = `vehicle-card ${isSelected ? 'selected' : ''}`;
+                    card.innerHTML = this.cardRenderer.render(vehicle, isSelected);
+                    card.addEventListener('click', () => this.selectVehicle(vehicle.id));
+                    container.appendChild(card);
+                });
+            }
+            
+            selectVehicle(vehicleId) {
+                this.selectedVehicleId = vehicleId;
+                const vehicle = this.repository.getVehicleById(vehicleId);
+                if (vehicle) {
+                    this.mapService.flyTo(vehicle.lat, vehicle.lng);
+                    this.mapService.openPopup(vehicleId);
+                }
+                this.renderVehicleList();
+            }
+            
+            updateStatistics() {
+                document.getElementById('total-vehicles').textContent = this.calculator.getTotalCount();
+                document.getElementById('active-vehicles').textContent = this.calculator.getActiveCount();
+                document.getElementById('idle-vehicles').textContent = this.calculator.getIdleCount();
+                document.getElementById('avg-battery').textContent = this.calculator.getAverageBattery() + '%';
+            }
+            
+            updateAllCharts() {
+                const vehicles = this.repository.getAllVehicles();
+                const avgBattery = this.chartRenderer.renderBatteryChart(vehicles, 'battery-chart');
+                const avgSpeed = this.chartRenderer.renderSpeedChart(vehicles, 'speed-chart');
+                
+                document.getElementById('avg-battery-chart').textContent = `${avgBattery}%`;
+                document.getElementById('avg-speed-chart').textContent = `${avgSpeed} km/h`;
+                
+                const statusCounts = this.calculator.getStatusCounts();
+                this.chartRenderer.renderPieChart(statusCounts, this.calculator.getTotalCount(), 'pieChart', 'pie-legend');
+            }
+            
+            updateDateTime() {
+                const now = new Date();
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                document.getElementById('current-time').textContent = `${hours}:${minutes}:${seconds}`;
+                
+                const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                document.getElementById('current-date').textContent = now.toLocaleDateString('en-US', options);
+            }
+            
+            simulateAllVehicles() {
+                const vehicles = this.repository.getAllVehicles();
+                vehicles.forEach(vehicle => {
+                    this.simulator.simulateMovement(vehicle);
+                    const popup = this.popupRenderer.render(vehicle);
+                    this.mapService.updateMarker(vehicle, popup);
+                });
+                
+                this.renderVehicleList();
+                this.updateStatistics();
+                this.updateAllCharts();
+            }
+            
+            searchVehicles(query) {
+                const cards = document.querySelectorAll('.vehicle-card');
+                const vehicles = this.repository.getAllVehicles();
+                
+                cards.forEach((card, index) => {
+                    const vehicle = vehicles[index];
+                    const matches = vehicle.name.toLowerCase().includes(query) ||
+                                   vehicle.brand.toLowerCase().includes(query) ||
+                                   vehicle.id.toString().includes(query) ||
+                                   vehicle.type.toLowerCase().includes(query);
+                    card.style.display = matches ? 'block' : 'none';
+                });
+            }
+        }
+        
+        // ============================================================================
+        // APPLICATION INITIALIZATION
+        // ============================================================================
+        
+        // Vehicle data - Coimbatore, India
+        const vehicleData = [
+            {
+                id: 1001,
+                name: 'Ford Transit Custom',
+                brand: 'Ford',
+                model: 'Transit Custom 2023',
+                year: 2023,
+                type: 'Delivery Van',
+                color: 'White',
+                licensePlate: 'TN 37 AB 1234',
+                owner: {
+                    name: 'Rajesh Kumar',
+                    company: 'Swift Logistics Pvt Ltd',
+                    phone: '+91 98765 43210',
+                    email: 'rajesh.k@swiftlogistics.in'
+                },
+                lat: 11.0168,
+                lng: 76.9558,
+                speed: 0,
+                battery: 89,
+                ignition: false,
+                heading: 45,
+                odometer: 45230,
+                lastUpdate: new Date()
+            },
+            {
+                id: 1002,
+                name: 'Range Rover Evoque',
+                brand: 'JLR',
+                model: 'Range Rover Evoque SE',
+                year: 2024,
+                type: 'Luxury SUV',
+                color: 'Santorini Black',
+                licensePlate: 'TN 37 CD 5678',
+                owner: {
+                    name: 'Priya Sharma',
+                    company: 'Personal Vehicle',
+                    phone: '+91 98876 54321',
+                    email: 'priya.sharma@email.com'
+                },
+                lat: 11.0268,
+                lng: 76.9658,
+                speed: 65,
+                battery: 72,
+                ignition: true,
+                heading: 120,
+                odometer: 78450,
+                lastUpdate: new Date()
+            },
+            {
+                id: 1003,
+                name: 'Ford F-150 Raptor',
+                brand: 'Ford',
+                model: 'F-150 Raptor 2024',
+                year: 2024,
+                type: 'Pickup Truck',
+                color: 'Velocity Blue',
+                licensePlate: 'TN 37 EF 9012',
+                owner: {
+                    name: 'Arjun Reddy',
+                    company: 'Reddy Construction Co',
+                    phone: '+91 99887 76543',
+                    email: 'arjun@reddyconstruction.in'
+                },
+                lat: 11.0068,
+                lng: 76.9458,
+                speed: 45,
+                battery: 95,
+                ignition: true,
+                heading: 270,
+                odometer: 23100,
+                lastUpdate: new Date()
+            },
+            {
+                id: 1004,
+                name: 'Volvo XC90 Recharge',
+                brand: 'Volvo',
+                model: 'XC90 T8 Recharge',
+                year: 2024,
+                type: 'Luxury SUV',
+                color: 'Crystal White Pearl',
+                licensePlate: 'TN 37 GH 3456',
+                owner: {
+                    name: 'Meera Krishnan',
+                    company: 'Tech Ventures Ltd',
+                    phone: '+91 97654 32109',
+                    email: 'meera.k@techventures.in'
+                },
+                lat: 11.0368,
+                lng: 76.9758,
+                speed: 0,
+                battery: 45,
+                ignition: false,
+                heading: 180,
+                odometer: 91200,
+                lastUpdate: new Date()
+            },
+            {
+                id: 1005,
+                name: 'BMW X5 M Sport',
+                brand: 'BMW',
+                model: 'X5 xDrive40i M Sport',
+                year: 2024,
+                type: 'Luxury SUV',
+                color: 'Phytonic Blue',
+                licensePlate: 'TN 37 IJ 7890',
+                owner: {
+                    name: 'Vikram Patel',
+                    company: 'Patel Industries',
+                    phone: '+91 96543 21098',
+                    email: 'vikram@patelindustries.in'
+                },
+                lat: 10.9968,
+                lng: 76.9358,
+                speed: 72,
+                battery: 68,
+                ignition: true,
+                heading: 90,
+                odometer: 56780,
+                lastUpdate: new Date()
+            }
+        ];
+        
+        // Initialize application with dependency injection (D - Dependency Inversion Principle)
+        let app;
+        
+        window.addEventListener('load', function() {
+            // Create all service instances
+            const repository = new VehicleRepository();
+            const calculator = new VehicleStatusCalculator(repository);
+            const mapService = new MapService('map', [11.0168, 76.9558], 13);
+            const chartRenderer = new ChartRenderer();
+            const popupRenderer = new PopupRenderer();
+            const cardRenderer = new VehicleCardRenderer();
+            const simulator = new VehicleSimulator();
+            
+            // Create main UI controller with injected dependencies
+            app = new UIController(
+                repository,
+                calculator,
+                mapService,
+                chartRenderer,
+                popupRenderer,
+                cardRenderer,
+                simulator
+            );
+            
+            // Load initial vehicle data into repository
+            vehicleData.forEach(data => repository.addVehicle(data));
+            
+            // Initialize the application
+            app.initialize();
+            
+            // Setup periodic updates
+            setInterval(() => app.updateDateTime(), 1000);
+            setInterval(() => app.simulateAllVehicles(), 2000);
+            setInterval(() => app.updateAllCharts(), 10000);
+            
+            // Setup search functionality
+            const searchInput = document.getElementById('search-input') || document.getElementById('search');
+            if (searchInput) {
+                searchInput.addEventListener('input', (e) => {
+                    app.searchVehicles(e.target.value.toLowerCase());
+                });
+            }
+        });
+    </script>
+</body>
+</html>
